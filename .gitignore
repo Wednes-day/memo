@@ -1,0 +1,44 @@
+# 本机工具、凭据和模拟数据
+/.tools/
+/.local/
+/artifacts/
+/out/
+.env
+.env.*
+!.env.example
+*.local
+*.log
+*.keystore
+*.jks
+*.pfx
+*.pem
+*.key
+*.db
+*.db-*
+*.sqlite*
+*.bak
+*.user
+*.suo
+
+# IDE 与系统文件
+.idea/
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Android 与 Gradle
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.apk
+*.aab
+*.apks
+captures/
+
+# Windows 与 .NET
+**/bin/
+**/obj/
+TestResults/
+*.binlog
