@@ -14,6 +14,8 @@
 
 ## 项目资料
 
+- [Android 验证程序](android/) 和 [Windows 验证程序](windows/Memo.Probe/) 使用同一服务 UUID，通过蓝牙交换合成测试编号。
+- [蓝牙验证指南](docs/BLUETOOTH.md) 包含构建、自测、真机操作和判断标准。
 - [冻结需求与验收标准](docs/PRD.md) 包含双端功能、时间规则、冲突处理和范围边界。
 - [项目进度](PROGRESS.md) 区分本机验证、双端实测和待处理事项。
 - [变更记录](CHANGELOG.md) 记录每次可交付变更。
