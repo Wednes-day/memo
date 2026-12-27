@@ -13,6 +13,7 @@ import android.bluetooth.BluetoothSocket
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.PowerManager
+import android.os.SystemClock
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -134,10 +135,41 @@ class ProbeService : Service() {
             }
         }
 
+        // A companion association identifies the user's choice. It does not
+        // guarantee a Bluetooth bond. Wait for both OS confirmation dialogs
+        // to finish before opening the RFCOMM socket.
+        private fun awaitBond(device: BluetoothDevice): Boolean {
+            if (device.bondState == BluetoothDevice.BOND_BONDED) return true
+            status("请在电脑和手机核对系统配对码")
+            if (device.bondState == BluetoothDevice.BOND_NONE && !device.createBond()
+                && device.bondState == BluetoothDevice.BOND_NONE) {
+                ProbeJournal.event("系统未能启动配对，请确认电脑可被发现")
+                return false
+            }
+            val start = SystemClock.elapsedRealtime()
+            while (!cancelled && SystemClock.elapsedRealtime() - start < 60_000) {
+                when (device.bondState) {
+                    BluetoothDevice.BOND_BONDED -> {
+                        ProbeJournal.event("系统配对已完成")
+                        return true
+                    }
+                    BluetoothDevice.BOND_NONE -> if (SystemClock.elapsedRealtime() - start > 3_000) {
+                        ProbeJournal.event("系统配对未完成，请核对电脑名称和配对请求")
+                        return false
+                    }
+                }
+                sleep(250)
+            }
+            if (!cancelled) ProbeJournal.event("等待系统配对超时")
+            return false
+        }
+
         private fun connectLoop() {
             val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return
-            val device = adapter.getRemoteDevice(address)
-            var mayPair = true
+            val device = adapter.getRemoteDevice(address.uppercase(java.util.Locale.ROOT))
+            if (!adapter.isEnabled || cancelled) return
+            adapter.cancelDiscovery()
+            if (!awaitBond(device)) return
             var delay = 2L
             var waitingForBluetooth = false
             while (!cancelled) {
@@ -147,29 +179,33 @@ class ProbeService : Service() {
                     sleep(2000)
                     continue
                 }
-                waitingForBluetooth = false
-                if (!mayPair && device.bondState == BluetoothDevice.BOND_NONE) {
-                    ProbeJournal.event("未完成配对或配对已解除，请重新选择电脑")
+                if (waitingForBluetooth) {
+                    // Some vendors restore the list of bonded devices asynchronously.
+                    sleep(2_000)
+                    if (!adapter.isEnabled) continue
+                    waitingForBluetooth = false
+                }
+                if (device.bondState != BluetoothDevice.BOND_BONDED) {
+                    ProbeJournal.event("系统配对不可用，请重新选择电脑")
                     return
                 }
                 try {
                     adapter.cancelDiscovery()
-                    status("连接中，首次使用请在两端确认配对")
+                    status("已配对，正在连接电脑端服务")
                     val socket = device.createRfcommSocketToServiceRecord(ProbeWire.serviceId)
                     channel = socket
                     if (cancelled) return
                     socket.connect()
-                    mayPair = false
                     delay = 2L
                     val conversation = ProbeExchange(socket.outputStream, ProbeJournal::event)
                     exchange = conversation
                     status("已连接 · 可双向收发", ready = true)
+                    conversation.ping()
                     ProbeWire.receive(socket.inputStream) { frame ->
                         conversation.receive(frame, screenState())
                     }
                 } catch (_: IOException) {
                     if (!cancelled) ProbeJournal.event("连接中断或未建立，请检查电脑端监听")
-                    if (adapter.isEnabled) mayPair = false
                 } finally {
                     exchange = null
                     channel?.let { closeSocket(it) }
