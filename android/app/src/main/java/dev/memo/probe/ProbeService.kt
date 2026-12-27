@@ -14,7 +14,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.PowerManager
 import android.os.SystemClock
+import java.io.FileDescriptor
 import java.io.IOException
+import java.io.PrintWriter
 import java.util.concurrent.Executors
 
 /** User-started, manually stoppable diagnostic baseline. No boot receiver or automatic process restart. */
@@ -31,6 +33,14 @@ class ProbeService : Service() {
     private val writer = Executors.newSingleThreadExecutor()
 
     override fun onBind(intent: Intent?) = null
+
+    // Some OEMs suppress logcat entries. Expose only this process's bounded,
+    // synthetic test trace via the Android service diagnostics interface.
+    override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>?) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        writer.println("MemoProbe: active=${ProbeJournal.active} connected=${ProbeJournal.connected}")
+        writer.println(ProbeJournal.lines)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!bluetoothAllowed()) {

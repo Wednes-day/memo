@@ -60,6 +60,8 @@ $probe = '.\windows\Memo.Probe\bin\Release\net10.0\Memo.Probe.dll'
 
 手机可用 `adb -d logcat -s MemoProbe:I` 查看本程序的诊断日志。只提交脱敏结论。原始日志、设备地址、序列号、配对码及构建产物不入库。
 
+若日志输出受限，在服务运行时执行 `adb -d shell dumpsys activity service dev.memo.probe/.ProbeService`。调试包会显示当前进程内最近 80 条诊断消息，最新的在前。系统若报告进程冻结，记录当时的超时结果。唤起程序后才补发的回执不能计为后台成功。
+
 ### 首次配对和复测
 
 伴生设备选择器返回的关联与系统蓝牙配对是独立状态。手机先检查配对状态，未配对时主动发起系统配对，等待两端确认，再连接服务。失败时结束本次尝试，避免反复弹出配对框。
